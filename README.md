@@ -7,7 +7,7 @@
 ### 🔐 Secure, Local, Zero-Knowledge Password Manager
 
 [![MIT License](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.1.0-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-2.1.1-orange.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Web-blue.svg)](#)
 [![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-green.svg)](#)
 [![Download](https://img.shields.io/badge/Download-macOS%20.dmg-EC5A2A.svg)](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)
@@ -27,7 +27,7 @@
 Grab the latest macOS build (Apple Silicon) from the
 **[Releases page »](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)**:
 
-- **[MysterBox_2.1.0_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.0)** — drag into `Applications` and launch.
+- **[MysterBox_2.1.1_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.1)** — drag into `Applications` and launch.
 
 > First launch: the app is not notarized, so right-click the app → **Open** to bypass Gatekeeper once.
 
@@ -172,7 +172,7 @@ npx @tauri-apps/cli build --bundles dmg
 
 The `.dmg` installer will be generated at:
 ```
-src-tauri/target/release/bundle/dmg/MysterBox_2.1.0_aarch64.dmg
+src-tauri/target/release/bundle/dmg/MysterBox_2.1.1_aarch64.dmg
 ```
 
 ---

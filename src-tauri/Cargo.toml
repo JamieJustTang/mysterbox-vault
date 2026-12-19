@@ -1,6 +1,6 @@
 [package]
 name = "mysterbox"
-version = "2.1.0"
+version = "2.1.1"
 description = "MysterBox - Local-first password manager"
 edition = "2021"
 

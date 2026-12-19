@@ -86,11 +86,14 @@ struct Vlt2Envelope {
 
 #[derive(Debug, Deserialize)]
 struct Request {
+    #[serde(alias = "requestId")]
     request_id: Option<String>,
+    #[serde(alias = "agentId")]
     agent_id: Option<String>,
     method: String,
     params: Option<Value>,
     signature: Option<String>,
+    #[serde(alias = "publicKey")]
     public_key: Option<String>,
     payload: Option<String>,
 }
