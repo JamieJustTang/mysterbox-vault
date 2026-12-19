@@ -25,6 +25,8 @@ if [ "$CODE" -eq 2 ] && printf '%s' "$STATUS" | grep -q 'VAULT_LOCKED'; then
   echo 'Agent CLI correctly reported VAULT_LOCKED when the desktop app was unavailable.'
 elif [ "$CODE" -eq 0 ] && printf '%s' "$STATUS" | grep -q '"unlocked":true'; then
   echo 'Agent CLI status reported an unlocked desktop vault.'
+elif [ "$CODE" -eq 0 ] && printf '%s' "$STATUS" | grep -q '"unlocked":false'; then
+  echo 'Agent CLI status reported a running but locked desktop vault.'
 else
   echo "Agent CLI status returned an unexpected result: $STATUS" >&2
   exit 1

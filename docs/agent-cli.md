@@ -121,6 +121,15 @@ npm run test:e2e
 9. 退出应用后再次启动，确认已批准 agent 策略仍存在
 10. 撤销 agent，确认新的租约请求返回 `PERMISSION_DENIED`
 
+打包 macOS 应用时，先生成 release 二进制，再显式刷新 DMG，避免只更新二进制而沿用旧安装包：
+
+```bash
+npm run tauri:build
+npx @tauri-apps/cli bundle --bundles dmg
+```
+
+安装 DMG 后，至少用一个已知测试密码的临时 `.vlt2` 完成一次桌面解锁，再验证真实库。桌面端的 Argon2id `.vlt2` 解密走 Rust core，浏览器构建继续使用 `hash-wasm`。
+
 ### 关键验收点
 
 - 未配对 agent 不能读取卡片

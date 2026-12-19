@@ -7,7 +7,7 @@
 ### 🔐 安全 · 本地 · 零知识的密码管理器
 
 [![MIT License](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.1.1-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-2.1.2-orange.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Web-blue.svg)](#)
 [![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-green.svg)](#)
 [![Download](https://img.shields.io/badge/Download-macOS%20.dmg-EC5A2A.svg)](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)
@@ -26,7 +26,7 @@
 
 从 **[Releases 页面 »](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)** 获取最新的 macOS 版本（Apple Silicon）：
 
-- **[MysterBox_2.1.1_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.1)** —— 拖入「应用程序」即可运行。
+- **[MysterBox_2.1.2_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.2)** —— 拖入「应用程序」即可运行。
 
 > 首次打开：应用未做公证，右键应用 →「打开」即可绕过一次 Gatekeeper 提示。
 
@@ -172,7 +172,7 @@ npx @tauri-apps/cli build --bundles dmg
 
 生成的 `.dmg` 安装包位于：
 ```
-src-tauri/target/release/bundle/dmg/MysterBox_2.1.1_aarch64.dmg
+src-tauri/target/release/bundle/dmg/MysterBox_2.1.2_aarch64.dmg
 ```
 
 ---

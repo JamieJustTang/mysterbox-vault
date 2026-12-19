@@ -2,7 +2,7 @@
   "name": "mysterbox-vault",
   "productName": "MysterBox",
   "private": true,
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "A local-first, privacy-focused password manager with AES-256-GCM encryption.",
   "author": "Jamie Tang <https://github.com/JamieJustTang>",
   "license": "MIT",

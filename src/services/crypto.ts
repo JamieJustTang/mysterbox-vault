@@ -259,6 +259,19 @@ async function decryptVaultFromVlt2(encrypted: any, password: string): Promise<a
     }
     const salt = new Uint8Array(base64ToArrayBuffer(encrypted.salt));
     const nonce = new Uint8Array(base64ToArrayBuffer(encrypted.nonce));
+
+    // The desktop app delegates vlt2 decryption to the Rust core. This keeps
+    // the Argon2 implementation and the unlock key inside the trusted native
+    // layer, while the browser build keeps using the bundled WebAssembly path.
+    if (typeof window !== 'undefined' && typeof (window as any).__TAURI_INTERNALS__ !== 'undefined') {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const vaultJson = await invoke<string>('decrypt_vlt2', {
+        envelopeJson: JSON.stringify(encrypted),
+        password,
+      });
+      return JSON.parse(vaultJson);
+    }
+
     const aadBytes = enc.encode(String(encrypted.aad));
     const key = await deriveArgon2Key(password, salt, encrypted.kdfParams);
     const plaintext = await crypto.subtle.decrypt(

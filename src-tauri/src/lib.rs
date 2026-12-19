@@ -202,6 +202,36 @@ fn encrypt_vlt2(vault: &Value, password: &str) -> Result<Vec<u8>, String> {
     serde_json::to_vec(&envelope).map_err(|error| error.to_string())
 }
 
+fn decrypt_vlt2(envelope: &Value, password: &str) -> Result<Value, String> {
+    let magic = envelope.get("magic").and_then(Value::as_str).unwrap_or_default();
+    let version = envelope.get("version").and_then(Value::as_u64).unwrap_or_default();
+    let kdf = envelope.get("kdf").and_then(Value::as_str).unwrap_or_default();
+    if magic != "MBOX2" || version != 2 || kdf != "argon2id" {
+        return Err("Unsupported vlt2 format".to_string());
+    }
+    let params = envelope.get("kdfParams").ok_or_else(|| "Missing vlt2 KDF parameters".to_string())?;
+    let memory_kib = params.get("memoryKiB").and_then(Value::as_u64).ok_or_else(|| "Invalid vlt2 memory parameter".to_string())? as u32;
+    let iterations = params.get("iterations").and_then(Value::as_u64).ok_or_else(|| "Invalid vlt2 iteration parameter".to_string())? as u32;
+    let parallelism = params.get("parallelism").and_then(Value::as_u64).ok_or_else(|| "Invalid vlt2 parallelism parameter".to_string())? as u32;
+    let salt = base64::engine::general_purpose::STANDARD.decode(envelope.get("salt").and_then(Value::as_str).unwrap_or_default()).map_err(|error| error.to_string())?;
+    let nonce = base64::engine::general_purpose::STANDARD.decode(envelope.get("nonce").and_then(Value::as_str).unwrap_or_default()).map_err(|error| error.to_string())?;
+    let aad = envelope.get("aad").and_then(Value::as_str).ok_or_else(|| "Missing vlt2 AAD".to_string())?;
+    let ciphertext = base64::engine::general_purpose::STANDARD.decode(envelope.get("ciphertext").and_then(Value::as_str).unwrap_or_default()).map_err(|error| error.to_string())?;
+    if nonce.len() != 12 || salt.len() != 16 {
+        return Err("Invalid vlt2 nonce or salt length".to_string());
+    }
+    let params = Params::new(memory_kib, iterations, parallelism, Some(32)).map_err(|error| error.to_string())?;
+    let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
+    let mut key_bytes = [0u8; 32];
+    argon.hash_password_into(password.as_bytes(), &salt, &mut key_bytes).map_err(|error| error.to_string())?;
+    let cipher = Aes256Gcm::new_from_slice(&key_bytes).map_err(|error| error.to_string())?;
+    let plaintext = cipher.decrypt(
+        Nonce::from_slice(&nonce),
+        Payload { msg: &ciphertext, aad: aad.as_bytes() },
+    ).map_err(|_| "Decryption failed. Wrong password or corrupted vlt2 file.".to_string())?;
+    serde_json::from_slice(&plaintext).map_err(|error| error.to_string())
+}
+
 fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), String> {
     let destination = PathBuf::from(path);
     let parent = destination.parent().ok_or_else(|| "Invalid destination path".to_string())?;
@@ -402,6 +432,13 @@ pub fn agent_reject_pairing(state: State<'_, Arc<Mutex<BrokerState>>>, request_i
 pub fn save_file_atomic(path: String, bytes: Vec<u8>) -> Result<(), String> {
     write_atomic(&path, &bytes)
 }
+
+#[tauri::command]
+pub fn decrypt_vlt2(envelope_json: String, password: String) -> Result<String, String> {
+    let envelope = serde_json::from_str::<Value>(&envelope_json).map_err(|error| error.to_string())?;
+    let vault = super::decrypt_vlt2(&envelope, &password)?;
+    serde_json::to_string(&vault).map_err(|error| error.to_string())
+}
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -416,7 +453,8 @@ pub fn run() {
             agent_commands::agent_pending_pairings,
             agent_commands::agent_approve_pairing,
             agent_commands::agent_reject_pairing,
-            agent_commands::save_file_atomic
+            agent_commands::save_file_atomic,
+            agent_commands::decrypt_vlt2
         ])
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
