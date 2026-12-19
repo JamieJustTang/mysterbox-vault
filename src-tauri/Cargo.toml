@@ -1,6 +1,6 @@
 [package]
 name = "mysterbox"
-version = "2.0.0"
+version = "2.1.0"
 description = "MysterBox - Local-first password manager"
 edition = "2021"
 
@@ -17,6 +17,14 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+uuid = { version = "1", features = ["v4"] }
+dirs = "6"
+ed25519-dalek = { version = "2", features = ["pkcs8"] }
+base64 = "0.22"
+argon2 = "0.5"
+aes-gcm = "0.10"
+rand = "0.8"
 
 [features]
 default = ["custom-protocol"]

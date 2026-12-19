@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../i18n';
 import { useVault } from '../context/VaultContext';
+import { writeEphemeralClipboard } from '../services/clipboard';
 
 export const Generator: React.FC = () => {
   const { language } = useVault();
@@ -47,7 +48,7 @@ export const Generator: React.FC = () => {
   };
 
   const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+    void writeEphemeralClipboard(text);
   };
 
   useEffect(() => {

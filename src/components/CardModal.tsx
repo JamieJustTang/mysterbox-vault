@@ -3,6 +3,8 @@ import { useVault } from '../context/VaultContext';
 import { useTranslation } from '../i18n';
 import { VaultCard } from '../types';
 import { TagBadge } from './TagBadge';
+import { downloadLocalIcon, iconDataUrl } from '../services/iconService';
+import { writeEphemeralClipboard } from '../services/clipboard';
 
 interface CardModalProps {
     isOpen: boolean;
@@ -49,6 +51,8 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
     const [newTagColor, setNewTagColor] = useState('#6366f1');
     const [copied, setCopied] = useState(false);
     const [confirmingArchive, setConfirmingArchive] = useState(false);
+    const [iconLoading, setIconLoading] = useState(false);
+    const [iconError, setIconError] = useState<string | null>(null);
 
     useEffect(() => {
         setFormData(card
@@ -61,6 +65,8 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
         setShowPassword(false);
         setCopied(false);
         setConfirmingArchive(false);
+        setIconError(null);
+        setIconLoading(false);
     }, [card, isOpen]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -102,9 +108,23 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
 
     const copyPassword = async () => {
         if (!formData.password) return;
-        await navigator.clipboard.writeText(formData.password);
+        await writeEphemeralClipboard(formData.password);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
+    };
+
+    const handleDownloadIcon = async () => {
+        if (!formData.url) return;
+        setIconLoading(true);
+        setIconError(null);
+        try {
+            const icon = await downloadLocalIcon(formData.url);
+            setFormData(prev => ({ ...prev, icon }));
+        } catch (error) {
+            setIconError(error instanceof Error ? error.message : 'Icon download failed.');
+        } finally {
+            setIconLoading(false);
+        }
     };
 
     const toggleTag = (tagId: string) => {
@@ -155,9 +175,9 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
                     <div className="flex items-center gap-3">
                         {/* Favicon / Icon */}
                         <div className="size-9 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
-                            {faviconDomain ? (
+                            {formData.icon ? (
                                 <img
-                                    src={`https://www.google.com/s2/favicons?domain=${faviconDomain}&sz=64`}
+                                    src={iconDataUrl(formData.icon) || undefined}
                                     alt=""
                                     className="size-5 object-contain"
                                     onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
@@ -234,6 +254,17 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
                                     onChange={handleChange}
                                 />
                             </div>
+                            {faviconDomain && (
+                                <button
+                                    type="button"
+                                    onClick={handleDownloadIcon}
+                                    disabled={iconLoading}
+                                    className="text-[10px] text-gray-400 hover:text-primary disabled:opacity-50"
+                                >
+                                    {iconLoading ? '下载中…' : formData.icon ? '重新下载本地图标' : '下载本地图标'}
+                                </button>
+                            )}
+                            {iconError && <p className="text-[10px] text-red-500 max-w-[180px]">{iconError}</p>}
                         </div>
 
                         {/* Password */}
@@ -490,7 +521,7 @@ export const CardModal: React.FC<CardModalProps> = ({ isOpen, onClose, card }) =
                                                     }}
                                                 />
                                                 <button type="button"
-                                                    onClick={() => field.value && navigator.clipboard.writeText(field.value)}
+                                                    onClick={() => field.value && void writeEphemeralClipboard(field.value)}
                                                     className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white transition-colors shrink-0"
                                                     title={t.copy}>
                                                     <span className="material-symbols-outlined text-[15px]">content_copy</span>

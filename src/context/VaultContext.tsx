@@ -3,6 +3,9 @@ import { VaultData, VaultCard, Tag, Theme, Language, SortMode } from '../types';
 import { encryptVault, decryptVault, decryptVaultFromFile } from '../services/crypto';
 import { saveFile, saveToPath } from '../services/fileSystem';
 import { v4 as uuidv4 } from 'uuid';
+import { clearVaultState, publishVaultState } from '../services/agentBridge';
+import { normalizeVaultData } from '../services/vaultSchema';
+import { clearEphemeralClipboard } from '../services/clipboard';
 
 interface VaultContextType {
   vault: VaultData | null;
@@ -27,7 +30,7 @@ interface VaultContextType {
   addTag: (tag: Tag) => void;
   updateTag: (tag: Tag) => void;
   deleteTag: (id: string) => void;
-  currentPassword: string | null;
+  fileFormat: 'v1' | 'v2' | null;
 }
 
 const VaultContext = createContext<VaultContextType | undefined>(undefined);
@@ -40,9 +43,20 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [sortMode, setSortMode] = useState<SortMode>('recent');
   const [fileHandle, setFileHandle] = useState<FileSystemFileHandle | null>(null);
   const [filePath, setFilePath] = useState<string | null>(null); // Tauri: absolute path
+  const [fileFormat, setFileFormat] = useState<'v1' | 'v2' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const vaultVersionRef = useRef(0);
+
+  // Keep the local desktop broker synchronized with the unlocked vault. The broker
+  // is unavailable in a browser build and the bridge safely rejects there.
+  useEffect(() => {
+    if (vault && currentPassword) {
+      publishVaultState(vault, currentPassword, filePath, fileFormat).catch(() => undefined);
+    } else {
+      clearVaultState().catch(() => undefined);
+    }
+  }, [vault, currentPassword, filePath, fileFormat]);
 
   // Load preferences
   useEffect(() => {
@@ -80,9 +94,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   ) => {
     try {
       // Prefer binary-safe decryption via File object (fixes v1 binary format corruption)
-      const decryptedVault = file
+      const decryptedRaw = file
         ? await decryptVaultFromFile(file, password)
         : await decryptVault(fileContent, password);
+      const decryptedVault = normalizeVaultData(decryptedRaw);
 
       // Migration: handle old v2 format where tags were string[]
       if (decryptedVault.tags && decryptedVault.tags.length > 0 && typeof decryptedVault.tags[0] === 'string') {
@@ -107,7 +122,14 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setVault(decryptedVault);
       setCurrentPassword(password);
       if (handle) setFileHandle(handle);
-      if (path) setFilePath(path);
+      if (path) {
+        setFilePath(path);
+        setFileFormat(path.toLowerCase().endsWith('.vlt2') ? 'v2' : 'v1');
+      } else if (file?.name) {
+        setFileFormat(file.name.toLowerCase().endsWith('.vlt2') ? 'v2' : 'v1');
+      } else {
+        setFileFormat('v1');
+      }
       return true;
     } catch (e) {
       console.error(e);
@@ -128,6 +150,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
     setVault(newVault);
     setCurrentPassword(password);
+    setFileFormat('v2');
   };
 
   const lockVault = () => {
@@ -135,7 +158,25 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCurrentPassword(null);
     setFileHandle(null);
     setFilePath(null);
+    setFileFormat(null);
+    void clearEphemeralClipboard();
   };
+
+  // Lock after 15 minutes without user activity while the vault is open.
+  useEffect(() => {
+    if (!vault) return;
+    let lastActivity = Date.now();
+    const markActivity = () => { lastActivity = Date.now(); };
+    const events = ['mousemove', 'keydown', 'mousedown', 'touchstart'] as const;
+    events.forEach(event => window.addEventListener(event, markActivity, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivity >= 15 * 60 * 1000) lockVault();
+    }, 10_000);
+    return () => {
+      events.forEach(event => window.removeEventListener(event, markActivity));
+      window.clearInterval(timer);
+    };
+  }, [vault]);
 
   // Save to current file (auto-save: overwrite in place)
   const saveVault = useCallback(async () => {
@@ -145,13 +186,24 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const updatedVault = { ...vault, meta: { ...vault.meta, updatedAt: Date.now() } };
       const encrypted = await encryptVault(updatedVault, currentPassword);
 
-      // Tauri path-based overwrite (highest priority)
-      if (filePath) {
-        return await saveToPath(encrypted, filePath);
+      const legacyPath = fileFormat === 'v1';
+      const vlt2Path = filePath && legacyPath
+        ? filePath.replace(/\.vlt$/i, '.vlt2')
+        : filePath;
+
+      // Legacy vaults are migrated to a sibling .vlt2 file. The original remains untouched.
+      if (vlt2Path) {
+        const saved = await saveToPath(encrypted, vlt2Path);
+        if (saved && legacyPath) {
+          setFilePath(vlt2Path);
+          setFileFormat('v2');
+          setFileHandle(null);
+        }
+        return saved;
       }
 
       // Browser: FileSystemFileHandle overwrite
-      if (fileHandle) {
+      if (fileHandle && !legacyPath) {
         try {
           const writable = await fileHandle.createWritable();
           await writable.write(encrypted);
@@ -163,11 +215,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       // No file known yet — ask user to pick a location
-      const suggestedName = `${vault.meta.name.replace(/\s+/g, '_')}.vlt`;
+      const suggestedName = `${vault.meta.name.replace(/\s+/g, '_')}.vlt2`;
       const result = await saveFile(encrypted, suggestedName);
       if (result.success && result.filePath) {
         setFilePath(result.filePath); // Remember for future auto-saves (Tauri)
+        setFileFormat('v2');
       }
+      if (result.success) setFileFormat('v2');
       return result.success;
     } finally {
       setIsSaving(false);
@@ -187,12 +241,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const updatedVault = { ...vault, meta: { ...vault.meta, updatedAt: Date.now() } };
       const encrypted = await encryptVault(updatedVault, currentPassword);
-      const suggestedName = `${vault.meta.name.replace(/\s+/g, '_')}.vlt`;
+      const suggestedName = `${vault.meta.name.replace(/\s+/g, '_')}.vlt2`;
       const result = await saveFile(encrypted, suggestedName);
       if (result.success && result.filePath) {
         // Update saved path so future auto-saves go to the new location
         setFilePath(result.filePath);
         setFileHandle(null);
+        setFileFormat('v2');
       }
       return result.success;
     } finally {
@@ -232,6 +287,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       tags: cardData.tags || [],
       customFields: cardData.customFields || [],
       attachments: cardData.attachments || [],
+      icon: cardData.icon,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       usageCount: 0,
@@ -289,6 +345,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         sortMode,
         fileHandle,
         filePath,
+        fileFormat,
         isSaving,
         setTheme,
         setLanguage,
@@ -304,7 +361,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addTag,
         updateTag,
         deleteTag,
-        currentPassword,
       }}
     >
       {children}

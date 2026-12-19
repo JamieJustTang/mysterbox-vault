@@ -47,7 +47,7 @@ async function openFileTauri(): Promise<OpenFileResult | null> {
     const { open } = await getTauriDialog();
     const selected = await open({
       multiple: false,
-      filters: [{ name: 'MysterBox Vault', extensions: ['vlt'] }],
+      filters: [{ name: 'MysterBox Vault', extensions: ['vlt', 'vlt2'] }],
     });
     if (!selected || typeof selected !== 'string') return null;
 
@@ -73,7 +73,7 @@ async function openFileBrowser(): Promise<OpenFileResult | null> {
     new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.vlt';
+      input.accept = '.vlt,.vlt2';
       input.onchange = async (e) => {
         const file = (e.target as HTMLInputElement).files?.[0];
         if (file) {
@@ -90,7 +90,7 @@ async function openFileBrowser(): Promise<OpenFileResult | null> {
     if ((window as any).showOpenFilePicker) {
       try {
         const [handle] = await (window as any).showOpenFilePicker({
-          types: [{ description: 'MysterBox Vault', accept: { 'application/octet-stream': ['.vlt'] } }],
+          types: [{ description: 'MysterBox Vault', accept: { 'application/octet-stream': ['.vlt', '.vlt2'] } }],
         });
         const file = await handle.getFile();
         const text = await file.text();
@@ -116,12 +116,17 @@ export async function saveToPath(
   filePath: string
 ): Promise<boolean> {
   try {
-    const { writeFile } = await getTauriFs();
     const bytes =
       content instanceof Blob
         ? new Uint8Array(await content.arrayBuffer())
         : new TextEncoder().encode(content);
-    await writeFile(filePath, bytes);
+    if (isTauri()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('save_file_atomic', { path: filePath, bytes: Array.from(bytes) });
+    } else {
+      const { writeFile } = await getTauriFs();
+      await writeFile(filePath, bytes);
+    }
     return true;
   } catch (err) {
     console.error('Tauri saveToPath failed', err);
@@ -153,7 +158,7 @@ async function saveFileTauri(
     const { save } = await getTauriDialog();
     const savePath = await save({
       defaultPath: suggestedName,
-      filters: [{ name: 'MysterBox Vault', extensions: ['vlt'] }],
+      filters: [{ name: 'MysterBox Vault', extensions: ['vlt', 'vlt2'] }],
     });
     if (!savePath) return { success: false };
 
@@ -187,7 +192,7 @@ async function saveFileBrowser(
       try {
         const handle = await (window as any).showSaveFilePicker({
           suggestedName,
-          types: [{ description: 'MysterBox Vault', accept: { 'application/octet-stream': ['.vlt'] } }],
+          types: [{ description: 'MysterBox Vault', accept: { 'application/octet-stream': ['.vlt2'] } }],
         });
         const writable = await handle.createWritable();
         await writable.write(blob);

@@ -7,7 +7,7 @@
 ### 🔐 Secure, Local, Zero-Knowledge Password Manager
 
 [![MIT License](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-2.1.0-orange.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Web-blue.svg)](#)
 [![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-green.svg)](#)
 [![Download](https://img.shields.io/badge/Download-macOS%20.dmg-EC5A2A.svg)](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)
@@ -27,7 +27,7 @@
 Grab the latest macOS build (Apple Silicon) from the
 **[Releases page »](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)**:
 
-- **[MysterBox_2.0.0_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)** — drag into `Applications` and launch.
+- **[MysterBox_2.1.0_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.0)** — drag into `Applications` and launch.
 
 > First launch: the app is not notarized, so right-click the app → **Open** to bypass Gatekeeper once.
 
@@ -50,6 +50,7 @@ Grab the latest macOS build (Apple Silicon) from the
 - **AES-256-GCM encryption** with PBKDF2-SHA256 key derivation (600,000 iterations)
 - **Zero-knowledge architecture** — your master password never leaves your device
 - **Local-only storage** — vault data is stored as an encrypted `.vlt` file, no cloud sync
+- **vlt2 migration** — legacy `.vlt` files remain readable and are migrated to a sibling `.vlt2` on first save
 - **Auto-lock** on exit to prevent unauthorized access
 
 ### 🗂️ Smart Vault Management
@@ -67,7 +68,7 @@ Grab the latest macOS build (Apple Silicon) from the
 ### 🎨 Modern UI/UX
 - **Clean glassmorphism design** with smooth animations
 - **Per-entry detail editor** — name, username, password (show / copy / generate + strength bar), website (with quick-open), tags, notes, and unlimited **custom fields**
-- **Favicon auto-fetch** — automatically displays each site's icon
+- **Local favicon** — explicitly download each site's icon while editing, then display the encrypted local copy offline
 - **Usage metadata** — created/modified dates and a usage counter per entry
 - **Bilingual** — full English / 中文 interface
 
@@ -133,6 +134,20 @@ Grab the latest macOS build (Apple Silicon) from the
 
 ## 🚀 Getting Started
 
+### Agent CLI and skill
+
+After the desktop vault is unlocked, agents can use the local CLI through a short-lived approved lease without receiving the master password:
+
+```bash
+./scripts/install-skill.sh
+npm run mysterbox -- agent status --json
+npm run mysterbox -- agent pair --permission read_full_card --json
+```
+
+The skill source lives under `skills/mysterbox-agent`. Full-card access requires approving the pairing request in the app.
+
+See [`docs/agent-cli.md`](docs/agent-cli.md) for CLI examples and end-to-end testing.
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) >= 18
@@ -157,7 +172,7 @@ npx @tauri-apps/cli build --bundles dmg
 
 The `.dmg` installer will be generated at:
 ```
-src-tauri/target/release/bundle/dmg/MysterBox_2.0.0_aarch64.dmg
+src-tauri/target/release/bundle/dmg/MysterBox_2.1.0_aarch64.dmg
 ```
 
 ---

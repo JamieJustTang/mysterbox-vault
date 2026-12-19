@@ -1,20 +1,27 @@
 /**
  * Crypto Service for MysterBox (Unified)
  *
- * Supports two vault file formats:
+ * Supports three vault file formats:
  * - v1 Binary:  Magic("MBOX") + Salt(16) + IV(12) + Ciphertext  → Blob
  * - v2 JSON:    { salt: Base64, iv: Base64, data: Base64 }       → string
+ * - vlt2:       MBOX2 + versioned Argon2id/AES-GCM envelope
  *
  * Uses Web Crypto API: PBKDF2-SHA256 (600k iterations) + AES-256-GCM
  */
 
 // --- Constants ---
+import { argon2id } from 'hash-wasm';
+
 const PBKDF2_ITERATIONS = 600000;
+const ARGON2_MEMORY_KIB = 64 * 1024;
+const ARGON2_ITERATIONS = 3;
+const ARGON2_PARALLELISM = 1;
 const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
 const KEY_ALGO = 'AES-GCM';
 const HASH_ALGO = 'SHA-256';
 const MAGIC_BYTES = new Uint8Array([0x4D, 0x42, 0x4F, 0x58]); // "MBOX"
+const VLT2_MAGIC = 'MBOX2' as const;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -72,13 +79,30 @@ async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey>
   );
 }
 
+async function deriveArgon2Key(password: string, salt: Uint8Array, params = {
+  memoryKiB: ARGON2_MEMORY_KIB,
+  iterations: ARGON2_ITERATIONS,
+  parallelism: ARGON2_PARALLELISM,
+}): Promise<CryptoKey> {
+  const raw = await argon2id({
+    password,
+    salt,
+    memorySize: params.memoryKiB,
+    iterations: params.iterations,
+    parallelism: params.parallelism,
+    hashLength: 32,
+    outputType: 'binary',
+  });
+  return crypto.subtle.importKey('raw', raw, { name: KEY_ALGO }, false, ['encrypt', 'decrypt']);
+}
+
 // --- Encrypt ---
 
 /**
  * Encrypts VaultData into a binary Blob (v1 format: MBOX + Salt + IV + Ciphertext).
  * This is the canonical format for new vaults.
  */
-export async function encryptVault(data: object, password: string): Promise<Blob> {
+export async function encryptVaultLegacy(data: object, password: string): Promise<Blob> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
   const key = await deriveKey(password, salt);
@@ -103,6 +127,38 @@ export async function encryptVault(data: object, password: string): Promise<Blob
   return new Blob([resultBuffer], { type: 'application/octet-stream' });
 }
 
+/** Encrypts a vault using the versioned vlt2 envelope. */
+export async function encryptVault(data: object, password: string): Promise<Blob> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+  const nonce = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  const kdfParams = {
+    memoryKiB: ARGON2_MEMORY_KIB,
+    iterations: ARGON2_ITERATIONS,
+    parallelism: ARGON2_PARALLELISM,
+  };
+  const header = {
+    magic: VLT2_MAGIC,
+    version: 2 as const,
+    kdf: 'argon2id' as const,
+    kdfParams,
+    salt: arrayBufferToBase64(salt.buffer),
+    nonce: arrayBufferToBase64(nonce.buffer),
+  };
+  const aad = arrayBufferToBase64(enc.encode(JSON.stringify(header)).buffer);
+  const key = await deriveArgon2Key(password, salt, kdfParams);
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: KEY_ALGO, iv: nonce, additionalData: enc.encode(aad) },
+    key,
+    enc.encode(JSON.stringify(data))
+  );
+  const envelope = {
+    ...header,
+    aad,
+    ciphertext: arrayBufferToBase64(ciphertext),
+  };
+  return new Blob([JSON.stringify(envelope)], { type: 'application/vnd.mysterbox.vlt2+json' });
+}
+
 // --- Decrypt ---
 
 /**
@@ -125,6 +181,9 @@ export async function decryptVault(fileContent: string, password: string): Promi
       const parsed = JSON.parse(trimmed);
       if (parsed.salt && parsed.iv && parsed.data) {
         return await decryptVaultFromJson(parsed, password);
+      }
+      if (parsed.magic === VLT2_MAGIC && parsed.version === 2) {
+        return await decryptVaultFromVlt2(parsed, password);
       }
     } catch {
       // Not valid JSON, try binary
@@ -155,6 +214,9 @@ export async function decryptVaultFromFile(file: File, password: string): Promis
       const parsed = JSON.parse(text);
       if (parsed.salt && parsed.iv && parsed.data) {
         return await decryptVaultFromJson(parsed, password);
+      }
+      if (parsed.magic === VLT2_MAGIC && parsed.version === 2) {
+        return await decryptVaultFromVlt2(parsed, password);
       }
     } catch {
       // Not JSON, continue with binary
@@ -187,6 +249,26 @@ async function decryptVaultFromJson(
   } catch (e) {
     console.error('Decryption failed:', e);
     throw new Error('Decryption failed. Wrong password or corrupted file.');
+  }
+}
+
+async function decryptVaultFromVlt2(encrypted: any, password: string): Promise<any> {
+  try {
+    if (encrypted.magic !== VLT2_MAGIC || encrypted.version !== 2 || encrypted.kdf !== 'argon2id') {
+      throw new Error('Unsupported vault format');
+    }
+    const salt = new Uint8Array(base64ToArrayBuffer(encrypted.salt));
+    const nonce = new Uint8Array(base64ToArrayBuffer(encrypted.nonce));
+    const aadBytes = enc.encode(String(encrypted.aad));
+    const key = await deriveArgon2Key(password, salt, encrypted.kdfParams);
+    const plaintext = await crypto.subtle.decrypt(
+      { name: KEY_ALGO, iv: nonce, additionalData: aadBytes },
+      key,
+      base64ToArrayBuffer(encrypted.ciphertext)
+    );
+    return JSON.parse(dec.decode(plaintext));
+  } catch {
+    throw new Error('Decryption failed. Wrong password or corrupted vlt2 file.');
   }
 }
 

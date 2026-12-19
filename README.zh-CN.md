@@ -7,7 +7,7 @@
 ### 🔐 安全 · 本地 · 零知识的密码管理器
 
 [![MIT License](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](#)
+[![Version](https://img.shields.io/badge/Version-2.1.0-orange.svg)](#)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Web-blue.svg)](#)
 [![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-green.svg)](#)
 [![Download](https://img.shields.io/badge/Download-macOS%20.dmg-EC5A2A.svg)](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)
@@ -26,7 +26,7 @@
 
 从 **[Releases 页面 »](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)** 获取最新的 macOS 版本（Apple Silicon）：
 
-- **[MysterBox_2.0.0_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/MacOS)** —— 拖入「应用程序」即可运行。
+- **[MysterBox_2.1.0_aarch64.dmg](https://github.com/JamieJustTang/mysterbox-vault/releases/tag/v2.1.0)** —— 拖入「应用程序」即可运行。
 
 > 首次打开：应用未做公证，右键应用 →「打开」即可绕过一次 Gatekeeper 提示。
 
@@ -49,6 +49,7 @@
 - **AES-256-GCM 加密**，配合 PBKDF2-SHA256 密钥派生（600,000 次迭代）
 - **零知识架构** —— 你的主密码永远不离开本机
 - **纯本地存储** —— 保险库以加密的 `.vlt` 文件保存，不做任何云同步
+- **vlt2 兼容迁移** —— 旧 `.vlt` 可继续打开，首次保存会生成同目录 `.vlt2` 并保留原文件
 - **退出自动上锁**，防止未授权访问
 
 ### 🗂️ 智能保险库管理
@@ -66,7 +67,8 @@
 ### 🎨 现代化界面体验
 - **清爽的玻璃拟态设计**，配合流畅动效
 - **逐条目详情编辑** —— 名称、用户名、密码（显示 / 复制 / 生成 + 强度条）、网址（一键打开）、标签、备注，以及不限数量的**自定义字段**
-- **网站图标自动获取** —— 自动显示每个站点的 favicon
+- **本地网站图标** —— 编辑条目时显式下载 favicon，之后从加密保险库离线显示
+- **本地图标** —— 新增或编辑条目时可显式下载 favicon，之后离线读取加密保存的图标
 - **使用元数据** —— 每个条目记录创建/修改时间和使用次数
 - **中英双语** —— 完整的 English / 中文 界面
 
@@ -132,6 +134,20 @@
 
 ## 🚀 快速开始
 
+### Agent CLI 与 skill
+
+桌面应用解锁后会提供本地 Unix socket。agent 通过 CLI 使用短时授权租约访问保险库，不需要主密码：
+
+```bash
+./scripts/install-skill.sh
+npm run mysterbox -- agent status --json
+npm run mysterbox -- agent pair --permission read_full_card --json
+```
+
+skill 源文件位于 `skills/mysterbox-agent`。完整卡片读取需要在应用内批准配对请求。
+
+CLI 示例和端到端测试说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
+
 ### 环境要求
 
 - [Node.js](https://nodejs.org/) >= 18
@@ -156,7 +172,7 @@ npx @tauri-apps/cli build --bundles dmg
 
 生成的 `.dmg` 安装包位于：
 ```
-src-tauri/target/release/bundle/dmg/MysterBox_2.0.0_aarch64.dmg
+src-tauri/target/release/bundle/dmg/MysterBox_2.1.0_aarch64.dmg
 ```
 
 ---

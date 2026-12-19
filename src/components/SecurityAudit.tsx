@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useVault } from '../context/VaultContext';
 import { useTranslation } from '../i18n';
 import { VaultCard } from '../types';
+import { iconDataUrl } from '../services/iconService';
 import { runAudit, getStrengthLabel, AuditItem, IssueType } from '../services/auditService';
 
 interface SecurityAuditProps {
@@ -53,10 +54,7 @@ export const SecurityAudit: React.FC<SecurityAuditProps> = ({ onEditCard }) => {
   const circumference = 2 * Math.PI * radius;
   const strokeOffset = circumference - (audit.score / 100) * circumference;
 
-  const getFavicon = (url?: string) => {
-    if (!url) return null;
-    try { return `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=64`; } catch { return null; }
-  };
+  const getFavicon = (card: VaultCard) => iconDataUrl(card.icon);
 
   return (
     <div className="flex-1 overflow-y-auto rounded-2xl bg-[#F6F7F9] border border-white/60 shadow-sm p-3 sm:p-5 scroll-smooth h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-3rem)] pb-24 lg:pb-5">
@@ -175,7 +173,7 @@ export const SecurityAudit: React.FC<SecurityAuditProps> = ({ onEditCard }) => {
                 <VulnerableRow
                   key={item.card.id}
                   item={item}
-                  favicon={getFavicon(item.card.url)}
+                  favicon={getFavicon(item.card)}
                   onFix={onEditCard ? () => onEditCard(item.card) : undefined}
                   isLast={idx === filteredItems.length - 1}
                   issueConfig={ISSUE_CONFIG}

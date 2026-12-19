@@ -1,0 +1,4 @@
+interface:
+  display_name: MysterBox Agent
+  short_description: Read approved local MysterBox entries through the CLI
+  default_prompt: Use MysterBox only through the local CLI and an approved short-lived lease.

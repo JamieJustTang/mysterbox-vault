@@ -11,6 +11,8 @@ import { TagManagerModal } from './TagManagerModal';
 import { TagBadge } from './TagBadge';
 import { BottomNav } from './BottomNav';
 import { Drawer } from './ui/Drawer';
+import { iconDataUrl } from '../services/iconService';
+import { writeEphemeralClipboard } from '../services/clipboard';
 
 export const Dashboard: React.FC = () => {
     const { vault, saveVault, updateCard, deleteCard, language } = useVault();
@@ -129,11 +131,13 @@ export const Dashboard: React.FC = () => {
     };
 
     const copyToClipboard = (text: string, card?: VaultCard) => {
-        navigator.clipboard.writeText(text);
+        void writeEphemeralClipboard(text);
         if (card) {
             recordUsage(card);
         }
     };
+
+    const iconSrc = (card: VaultCard) => iconDataUrl(card.icon);
 
     if (!vault) return null;
 
@@ -286,17 +290,15 @@ export const Dashboard: React.FC = () => {
                                         </div>
                                         <div className="col-span-4 sm:col-span-3 flex items-center gap-3 overflow-hidden">
                                             <div className="size-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100 relative overflow-hidden">
-                                                {card.url ? (
+                                                {iconSrc(card) ? (
                                                     <img
-                                                        src={`https://www.google.com/s2/favicons?domain=${(() => {
-                                                            try { return new URL(card.url).hostname; } catch { return ''; }
-                                                        })()}&sz=64`}
+                                                        src={iconSrc(card) || undefined}
                                                         alt={card.title}
                                                         className="size-5 object-contain"
                                                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                                                     />
                                                 ) : null}
-                                                <span className={`material-symbols-outlined text-[18px] text-gray-400 ${card.url ? 'absolute -z-10' : ''}`}>lock</span>
+                                                <span className={`material-symbols-outlined text-[18px] text-gray-400 ${iconSrc(card) ? 'absolute -z-10' : ''}`}>lock</span>
                                             </div>
                                             <div className="min-w-0">
                                                 <h3 className="font-bold text-sm text-gray-900 truncate">{card.title}</h3>
@@ -363,17 +365,15 @@ export const Dashboard: React.FC = () => {
                                         </div>
                                         <div className="flex items-start mb-4">
                                             <div className="size-10 rounded-xl bg-white p-2 flex items-center justify-center shadow-soft ring-1 ring-gray-50 overflow-hidden relative">
-                                                {card.url ? (
+                                                {iconSrc(card) ? (
                                                     <img
-                                                        src={`https://www.google.com/s2/favicons?domain=${(() => {
-                                                            try { return new URL(card.url).hostname; } catch { return ''; }
-                                                        })()}&sz=128`}
+                                                        src={iconSrc(card) || undefined}
                                                         alt={card.title}
                                                         className="size-6 object-contain"
                                                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                                                     />
                                                 ) : null}
-                                                <span className={`material-symbols-outlined text-2xl text-gray-400 ${card.url ? 'absolute -z-10' : ''}`}>lock</span>
+                                                <span className={`material-symbols-outlined text-2xl text-gray-400 ${iconSrc(card) ? 'absolute -z-10' : ''}`}>lock</span>
                                             </div>
                                         </div>
                                         <h3 className="font-bold text-sm text-gray-900 mb-0.5 truncate">{card.title}</h3>
@@ -436,17 +436,15 @@ export const Dashboard: React.FC = () => {
                                     >
                                         <div className="col-span-5 sm:col-span-4 flex items-center gap-3 overflow-hidden">
                                             <div className="size-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100 relative overflow-hidden">
-                                                {card.url ? (
+                                                {iconSrc(card) ? (
                                                     <img
-                                                        src={`https://www.google.com/s2/favicons?domain=${(() => {
-                                                            try { return new URL(card.url).hostname; } catch { return ''; }
-                                                        })()}&sz=64`}
+                                                        src={iconSrc(card) || undefined}
                                                         alt={card.title}
                                                         className="size-5 object-contain"
                                                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                                                     />
                                                 ) : null}
-                                                <span className={`material-symbols-outlined text-[18px] text-gray-400 ${card.url ? 'absolute -z-10' : ''}`}>lock</span>
+                                                <span className={`material-symbols-outlined text-[18px] text-gray-400 ${iconSrc(card) ? 'absolute -z-10' : ''}`}>lock</span>
                                             </div>
                                             <div className="min-w-0">
                                                 <h3 className="font-bold text-sm text-gray-900 truncate">{card.title}</h3>
