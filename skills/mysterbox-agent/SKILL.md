@@ -43,11 +43,15 @@ mysterbox vault search --query "example" --lease "$MYSTERBOX_LEASE" --json
 mysterbox vault get-card --id <card-id> --lease "$MYSTERBOX_LEASE" --json
 ```
 
+Before calling `get-card`, ask the user for explicit, task-scoped permission. State which account or category is needed, which fields will be used, and why. Examples include “the GitHub account password for this login task” or “TOTP codes for accounts tagged `Agent管理`”. Do not request the entire vault when one card or one field category is sufficient. Metadata search may identify candidates, but it does not authorize reading secret fields.
+
 The full card may contain passwords, TOTP seeds, notes, custom fields, attachments, and a local icon. Keep these values in memory only for the current action. Never place them in logs, shell history, temporary files, or user-visible messages unless the user explicitly asks for a specific value.
 
 ## Mutations
 
-Mutations require their own approved permission. Validate the card ID and revision before updating. Treat a revision conflict as a failed operation and fetch the current card again.
+Mutations require their own approved permission. Creating a card may proceed from the user's direct creation instruction without a separate read-secret prompt. Validate the card ID and revision before updating. Treat a revision conflict as a failed operation and fetch the current card again.
+
+An agent may manage tags when the user asks it to organize cards. Prefer a dedicated tag such as `Agent管理` for agent-created or agent-maintained entries. Confirm the tag name and scope before applying it, keep existing tags, and never use tags as a reason to read secret fields. Tag creation and card updates still require the approved mutation lease.
 
 ## Failure handling
 

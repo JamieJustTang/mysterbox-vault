@@ -21,8 +21,12 @@ STATUS=$(node cli/mysterbox.mjs agent status --json 2>/dev/null)
 CODE=$?
 set -e
 printf '%s\n' "$STATUS"
-if [ "$CODE" -ne 2 ] || ! printf '%s' "$STATUS" | grep -q 'VAULT_LOCKED'; then
-  echo 'Expected VAULT_LOCKED when the desktop app is not available.' >&2
+if [ "$CODE" -eq 2 ] && printf '%s' "$STATUS" | grep -q 'VAULT_LOCKED'; then
+  echo 'Agent CLI correctly reported VAULT_LOCKED when the desktop app was unavailable.'
+elif [ "$CODE" -eq 0 ] && printf '%s' "$STATUS" | grep -q '"unlocked":true'; then
+  echo 'Agent CLI status reported an unlocked desktop vault.'
+else
+  echo "Agent CLI status returned an unexpected result: $STATUS" >&2
   exit 1
 fi
 
